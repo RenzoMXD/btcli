@@ -198,6 +198,24 @@ async def register_subnetwork_extrinsic(
 
     has_identity = any(subnet_identity.values())
     if has_identity:
+        print_verbose("Fetching identity deposit")
+        identity_deposit = await subtensor.get_subnet_identity_deposit()
+        if identity_deposit is not None:
+            if sn_burn_cost + identity_deposit > your_balance:
+                print_error(
+                    f"Your balance of [{COLOR_PALETTE['POOLS']['TAO']}]{your_balance}"
+                    f"[/{COLOR_PALETTE['POOLS']['TAO']}] is not enough to cover the subnet burn"
+                    f" [{COLOR_PALETTE['POOLS']['TAO']}]{sn_burn_cost}[/{COLOR_PALETTE['POOLS']['TAO']}]"
+                    f" plus identity deposit"
+                    f" [{COLOR_PALETTE['POOLS']['TAO']}]{identity_deposit}[/{COLOR_PALETTE['POOLS']['TAO']}]."
+                )
+                return False, None, None
+            if prompt:
+                console.print(
+                    f"Identity deposit required:"
+                    f" [{COLOR_PALETTE['POOLS']['TAO']}]{identity_deposit}[/{COLOR_PALETTE['POOLS']['TAO']}]"
+                )
+
         identity_data = {
             "subnet_name": subnet_identity["subnet_name"].encode()
             if subnet_identity.get("subnet_name")
@@ -1714,9 +1732,21 @@ async def create(
                 subtensor, coldkey_ss58, "Current on-chain identity"
             )
             if prompt:
+                print_verbose("Fetching identity deposit")
+                deposit = await subtensor.get_identity_deposit()
+                if deposit is not None:
+                    deposit_msg = (
+                        f"\nCost to register an [blue]Identity[/blue] is"
+                        f" [{COLOR_PALETTE['POOLS']['TAO']}]{deposit}[/{COLOR_PALETTE['POOLS']['TAO']}],"
+                        f" are you sure you wish to continue?"
+                    )
+                else:
+                    deposit_msg = (
+                        "\nCost to register an [blue]Identity[/blue] requires a deposit fee,"
+                        " are you sure you wish to continue?"
+                    )
                 if not confirm_action(
-                    "\nCost to register an [blue]Identity[/blue] is [blue]0.1 TAO[/blue],"
-                    " are you sure you wish to continue?",
+                    deposit_msg,
                     decline=decline,
                     quiet=quiet,
                 ):
@@ -2523,9 +2553,34 @@ async def set_identity(
     if not unlock_key(wallet).success:
         return False, None
 
+    coldkey_ss58 = proxy or wallet.coldkeypub.ss58_address
+    print_verbose("Fetching subnet identity deposit")
+    deposit = await subtensor.get_subnet_identity_deposit()
+    if deposit is not None:
+        your_balance = await subtensor.get_balance(coldkey_ss58)
+        if deposit > your_balance:
+            print_error(
+                f"Your balance of [{COLOR_PALETTE['POOLS']['TAO']}]{your_balance}"
+                f"[/{COLOR_PALETTE['POOLS']['TAO']}] is not enough to cover the"
+                f" identity deposit of [{COLOR_PALETTE['POOLS']['TAO']}]{deposit}"
+                f"[/{COLOR_PALETTE['POOLS']['TAO']}]."
+            )
+            return False, None
+
     if prompt:
+        if deposit is not None:
+            deposit_msg = (
+                f"Setting subnet identity requires a deposit of"
+                f" [{COLOR_PALETTE['POOLS']['TAO']}]{deposit}[/{COLOR_PALETTE['POOLS']['TAO']}]."
+                f" Are you sure you wish to continue?"
+            )
+        else:
+            deposit_msg = (
+                "Are you sure you want to set subnet's identity?"
+                " This is subject to a deposit fee."
+            )
         if not confirm_action(
-            "Are you sure you want to set subnet's identity? This is subject to a fee.",
+            deposit_msg,
             decline=decline,
             quiet=quiet,
         ):

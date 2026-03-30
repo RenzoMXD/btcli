@@ -2124,6 +2124,54 @@ class SubtensorInterface:
 
         return result
 
+    async def get_identity_deposit(
+        self,
+        block_hash: Optional[str] = None,
+        reuse_block: bool = False,
+    ) -> Optional[Balance]:
+        """Retrieves the deposit required to set an on-chain identity.
+
+        Args:
+            block_hash: Block hash at which to query the constant.
+            reuse_block: Whether to reuse the last-used block hash.
+
+        Returns:
+            The identity deposit as a Balance object, or None if not found.
+        """
+        result = await self.substrate.get_constant(
+            module_name="SubtensorModule",
+            constant_name="IdentityDeposit",
+            block_hash=block_hash,
+            reuse_block_hash=reuse_block,
+        )
+        if result is None:
+            return None
+        return Balance.from_rao(result.value)
+
+    async def get_subnet_identity_deposit(
+        self,
+        block_hash: Optional[str] = None,
+        reuse_block: bool = False,
+    ) -> Optional[Balance]:
+        """Retrieves the deposit required to set a subnet identity.
+
+        Args:
+            block_hash: Block hash at which to query the constant.
+            reuse_block: Whether to reuse the last-used block hash.
+
+        Returns:
+            The subnet identity deposit as a Balance object, or None if not found.
+        """
+        result = await self.substrate.get_constant(
+            module_name="SubtensorModule",
+            constant_name="SubnetIdentityDeposit",
+            block_hash=block_hash,
+            reuse_block_hash=reuse_block,
+        )
+        if result is None:
+            return None
+        return Balance.from_rao(result.value)
+
     async def get_coldkey_swap_cost(
         self,
         block_hash: Optional[str] = None,

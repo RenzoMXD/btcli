@@ -3936,9 +3936,23 @@ class CLIManager:
         )
 
         if prompt:
+            deposit = self._run_command(
+                self.initialize_chain(network).get_identity_deposit(),
+                exit_early=False,
+            )
+            if deposit is not None:
+                deposit_msg = (
+                    f"Cost to register an [blue]Identity[/blue] is"
+                    f" [blue]{deposit}[/blue],"
+                    f" are you sure you wish to continue?"
+                )
+            else:
+                deposit_msg = (
+                    "Cost to register an [blue]Identity[/blue] requires a deposit fee,"
+                    " are you sure you wish to continue?"
+                )
             if not confirm_action(
-                "Cost to register an [blue]Identity[/blue] is [blue]0.1 TAO[/blue],"
-                " are you sure you wish to continue?",
+                deposit_msg,
                 decline=decline,
                 quiet=quiet,
             ):
